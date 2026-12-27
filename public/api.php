@@ -195,8 +195,14 @@ try {
             $memory=new PDO('sqlite::memory:',null,null,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC]);
             foreach(['students','companies','applications','application_history','eligible_departments','company_stages','student_summary','branch_stats','application_details'] as $table){
                 $data=rows($db,"SELECT * FROM $table");
-                $columns=array_column(rows($db,"PRAGMA table_info($table)"),'name');
-                $memory->exec('CREATE TABLE '.$table.' ('.implode(',',array_map(fn($k)=>'"'.$k.'"',$columns)).')');
+                $columns=rows($db,"PRAGMA table_info($table)");
+                $numeric=['offers_count'=>'INTEGER','highest_offer_lpa'=>'REAL','total_students'=>'INTEGER','placed_count'=>'INTEGER','average_ctc_lpa'=>'REAL','highest_ctc_lpa'=>'REAL'];
+                $definitions=array_map(function($column)use($numeric){
+                    $type=strtoupper($column['type']??'');
+                    if(!in_array($type,['INTEGER','REAL','TEXT','NUMERIC','BLOB'],true))$type=$numeric[$column['name']]??'TEXT';
+                    return '"'.$column['name'].'" '.$type;
+                },$columns);
+                $memory->exec('CREATE TABLE '.$table.' ('.implode(',',$definitions).')');
                 foreach($data as $row)insert($memory,$table,$row);
             }
             $memory->exec('PRAGMA query_only=ON');
